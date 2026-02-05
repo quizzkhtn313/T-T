@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Love Quiz</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:'Segoe UI',sans-serif;
+  background:linear-gradient(-45deg,#ff758c,#ff7eb3,#fad0c4,#fbc2eb);
+  background-size:400% 400%;
+  animation:bgMove 12s infinite alternate;
+  overflow-x:hidden;
+}
+@keyframes bgMove{
+  0%{background-position:0% 50%}
+  100%{background-position:100% 50%}
+}
+
+/* Ô nhập mật khẩu */
+input[type="password"]{
+  width:100%;
+  padding:12px;
+  border-radius:12px;
+  border:2px solid #ff8fab;
+  outline:none;
+  font-size:16px;
+  margin-top:10px;
+  text-align:center;
+  transition:0.3s;
+}
+input[type="password"]:focus{
+  border-color:#ff4d6d;
+  box-shadow:0 0 10px rgba(255,77,109,0.4);
+}
+
+/* Tim bay nền */
+.love{
+  position:fixed;
+  color:white;
+  font-weight:bold;
+  animation:floatUp linear infinite;
+  pointer-events:none;
+  text-shadow:0 0 10px rgba(255,255,255,0.8);
+}
+@keyframes floatUp{
+  from{transform:translateY(100vh) scale(0.8);opacity:1}
+  to{transform:translateY(-10vh) scale(1.2);opacity:0}
+}
+
+/* Tim nổ */
+.heartBurst{
+  position:fixed;
+  font-size:24px;
+  animation:burst 2s ease-out forwards;
+  pointer-events:none;
+}
+@keyframes burst{
+  to{transform:translate(var(--x),var(--y)) scale(1.8);opacity:0;}
+}
+
+.screen{
+  display:none;
+  margin:60px auto;
+  width:800px;
+  max-width:95%;
+  background:white;
+  padding:30px;
+  border-radius:25px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.3);
+}
+h1,h2{text-align:center;color:#ff4d6d}
+button{
+  width:100%;
+  padding:12px;
+  border:none;
+  border-radius:12px;
+  background:#ff4d6d;
+  color:white;
+  font-size:18px;
+  cursor:pointer;
+  margin-top:15px;
+}
+.question{
+  margin-bottom:12px;
+  padding:10px;
+  background:#fff0f3;
+  border-radius:10px;
+}
+.correct{background:#d4edda !important;}
+.wrong{background:#f8d7da !important;}
+.feedback{font-weight:bold;margin-top:5px;}
+.resultText{text-align:center;font-size:26px;color:#c9184a;}
+</style>
+</head>
+<body>
+
+<div class="screen" id="locked">
+  <h1>💌 Bạn đã làm quiz rồi!</h1>
+  <p style="text-align:center">Không thể làm lại nữa 💖</p>
+</div>
+
+<div class="screen" id="welcome">
+  <h1>💖 Love Personality Quiz 💖</h1>
+  <p style="text-align:center">Nhập mật khẩu để mở quiz</p>
+  <input type="password" id="pass" placeholder="Mật khẩu...">
+  <button onclick="checkPass()">Bắt đầu 💘</button>
+</div>
+
+<div class="screen" id="quiz">
+  <h2>Trả lời các câu hỏi</h2>
+  <form id="quizForm"></form>
+  <button onclick="submitQuiz()">Nộp bài 💞</button>
+</div>
+
+<div class="screen" id="result">
+  <h1>Kết quả của bạn</h1>
+  <div class="resultText" id="scoreText"></div>
+</div>
+
+<script>
+function show(id){
+  document.querySelectorAll(".screen").forEach(s=>s.style.display="none");
+  document.getElementById(id).style.display="block";
+}
+
+/* kiểm tra đã làm chưa */
+if(localStorage.getItem("loveQuizDone")){
+  show("locked");
+}else{
+  show("welcome");
+}
+
+const questions=[ /* giữ nguyên */ 
+{q:"Món ăn mình thích nhất là gì?",a:["Gà rán","kẹo dẻo","Mì / đồ nước","kitkat"]},
+{q:"Mình ghét nhất điều gì ở người khác?",a:["Nói dối","Trễ hẹn","Lạnh nhạt, vô tâm","Hay kiểm soát người khác"]},
+{q:"Khi mình buồn thì mình thường làm gì?",a:["Nghe nhạc một mình","Nhắn tin tâm sự","Ngủ cho quên","Im lặng, không nói gì"]},
+{q:"Ước mơ lớn nhất của mình hiện tại là gì?",a:["được học sinh xuất sắc trong năm nay ","cưới mày á Trân","vô trường chuyên ","muốn đc Trân chủ động ôm hôn "]},
+{q:"Mình sợ nhất điều gì?",a:["Bị bỏ rơi","Thất bại","Làm người khác buồn","Cô đơn"]},
+{q:"Thói quen xấu mình hay làm là gì?",a:["Thức khuya","Suy nghĩ nhiều","Lười vận động","Hay im lặng khi giận"]},
+{q:"Mình thích được quan tâm theo cách nào nhất?",a:["Hỏi han mỗi ngày","Hành động hơn lời nói","Ôm / cử chỉ thân mật","Những điều nhỏ bất ngờ"]},
+{q:"Điều nhỏ làm mình vui cả ngày là gì?",a:["được Trân nũng nịu","được Trân chủ động nhắn","được mua đồ ăn ","Một cuộc nói chuyện vui"]},
+{q:"Tính cách nào của mình dễ bị hiểu lầm?",a:["Ít nói","Lạnh bên ngoài","Hay đùa","Hay suy nghĩ nhiều"]},
+{q:"Khi mình mệt hoặc stress, dấu hiệu rõ nhất là gì?",a:["Trả lời tin nhắn chậm","Dễ cáu","Im lặng bất thường","Ngủ nhiều hơn"]}
+];
+
+const correctAnswers=["A","D","B","D","C","B","A","B","D","A"];
+
+let form=document.getElementById("quizForm");
+questions.forEach((item,i)=>{
+  form.innerHTML+=`
+  <div class="question" id="question${i}">
+    <h3>${i+1}. ${item.q}</h3>
+    ${item.a.map((ans,idx)=>
+      `<label><input type="radio" name="q${i}" value="${String.fromCharCode(65+idx)}">
+      ${String.fromCharCode(65+idx)}. ${ans}</label>`
+    ).join("")}
+    <div class="feedback" id="fb${i}"></div>
+  </div>`;
+});
+
+function checkPass(){
+  if(document.getElementById("pass").value==="23022012"){show("quiz")}
+  else alert("Sai mật khẩu!");
+}
+
+function submitQuiz(){
+  let score=0;
+  for(let i=0;i<questions.length;i++){
+    let selected=document.querySelector(`input[name="q${i}"]:checked`);
+    let box=document.getElementById("question"+i);
+    let fb=document.getElementById("fb"+i);
+
+    if(selected && selected.value===correctAnswers[i]){
+      score+=10; box.classList.add("correct"); fb.innerHTML="✅ Đúng!";
+    }else{
+      box.classList.add("wrong"); fb.innerHTML=`❌ Sai! Đáp án đúng ${correctAnswers[i]}`;
+    }
+  }
+
+  document.getElementById("scoreText").innerHTML=score+"/100 điểm";
+
+  if(score===100){heartExplosion();}
+
+  localStorage.setItem("loveQuizDone","true"); // khóa vĩnh viễn
+  show("result");
+}
+
+function heartExplosion(){
+  for(let i=0;i<40;i++){
+    let h=document.createElement("div");
+    h.className="heartBurst";
+    h.innerText="💖";
+    h.style.left="50%";
+    h.style.top="50%";
+    h.style.setProperty("--x",(Math.random()*600-300)+"px");
+    h.style.setProperty("--y",(Math.random()*600-300)+"px");
+    document.body.appendChild(h);
+    setTimeout(()=>h.remove(),2000);
+  }
+}
+</script>
+</body>
+</html>
